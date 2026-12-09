@@ -13,9 +13,9 @@ description = "a lightweight vLLM implementation built from scratch"
 requires-python = ">=3.10,<3.13"
 dependencies = [
     "torch>=2.4.0",
-    "triton>=3.0.0",
+    "triton>=3.0.0; sys_platform == 'linux'",
     "transformers>=4.51.0",
-    "flash-attn",
+    "flash-attn; sys_platform == 'linux'",
     "xxhash",
 ]
 
@@ -25,3 +25,8 @@ Homepage="https://github.com/GeeeekExplorer/nano-vllm"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["nanovllm*"]
+
+[tool.uv]
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
