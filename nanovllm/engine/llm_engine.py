@@ -31,7 +31,7 @@ class LLMEngine:
             self.events.append(event)  # 记录事件
         self.model_runner = ModelRunner(config, 0, self.events)  # 主进程自己运行 rank=0 的 ModelRunner
         self.tokenizer = AutoTokenizer.from_pretrained(config.model, use_fast=True)  # 加载快速分词器
-        config.eos = self.tokenizer.eos_token_id  # 用分词器拿到结束符 id，写回配置
+        config.end_of_sign = self.tokenizer.eos_token_id  # 用分词器拿到结束符 id，写回配置
         self.scheduler = Scheduler(config)  # 创建调度器
         atexit.register(self.exit)  # 注册退出清理函数，程序结束时自动释放资源
 

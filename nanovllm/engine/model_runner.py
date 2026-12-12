@@ -92,7 +92,7 @@ class ModelRunner:
     def warmup_model(self):  # 预热：跑一次空数据，触发编译、分配显存、建立 CUDA 图
         torch.cuda.empty_cache()  # 清空 GPU 缓存
         torch.cuda.reset_peak_memory_stats()  # 重置峰值显存统计
-        max_num_batched_tokens, max_model_len = self.config.max_num_batched_tokens, self.config.max_model_len  # 取配置
+        max_num_batched_tokens, max_model_len = self.config.max_num_batched_tokens, self.config.max_model_context_len  # 取配置
         seq_len = min(max_num_batched_tokens, max_model_len)  # 预热用的序列长度
         num_seqs = min(max_num_batched_tokens // seq_len, self.config.max_num_seqs)  # 预热用的序列条数
         seqs = [Sequence([0] * seq_len) for _ in range(num_seqs)]  # 造若干条全 0 的假序列
@@ -111,7 +111,7 @@ class ModelRunner:
         num_kv_heads = hf_config.num_key_value_heads // self.world_size  # 每卡分到的 KV 头数
         head_dim = getattr(hf_config, "head_dim", hf_config.hidden_size // hf_config.num_attention_heads)  # 每个头的维度
         block_bytes = 2 * hf_config.num_hidden_layers * self.block_size * num_kv_heads * head_dim * hf_config.dtype.itemsize  # 每个块占多少字节（K、V 两份 × 层数 × 块大小 × 头数 × 头维度 × 单元素字节）
-        config.num_kvcache_blocks = int(total * config.gpu_memory_utilization - used - peak + current) // block_bytes  # 用可支配显存算出能放多少块
+        config.num_kvcache_blocks = int(total * config.gpu_memory_utilization_limit - used - peak + current) // block_bytes  # 用可支配显存算出能放多少块
         assert config.num_kvcache_blocks > 0  # 必须至少能放一个块
         self.kv_cache = torch.empty(2, hf_config.num_hidden_layers, config.num_kvcache_blocks, self.block_size, num_kv_heads, head_dim)  # 分配 KV cache 大张量
         layer_id = 0  # 层编号计数
@@ -225,7 +225,7 @@ class ModelRunner:
         config = self.config  # 取配置
         hf_config = config.hf_config  # 取模型配置
         max_bs = min(self.config.max_num_seqs, 512)  # 图支持的最大批次
-        max_num_blocks = (config.max_model_len + self.block_size - 1) // self.block_size  # 每个序列最多多少块
+        max_num_blocks = (config.max_model_context_len + self.block_size - 1) // self.block_size  # 每个序列最多多少块
         input_ids = torch.zeros(max_bs, dtype=torch.int64)  # 静态输入缓冲区
         positions = torch.zeros(max_bs, dtype=torch.int64)  # 静态位置缓冲区
         slot_mapping = torch.zeros(max_bs, dtype=torch.int32)  # 静态槽位缓冲区

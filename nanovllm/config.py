@@ -9,12 +9,12 @@ class Config:
     model: str  # 模型权重所在的目录路径（无默认值，必须传入）
     max_num_batched_tokens: int = 16384  # 一次 prefill 阶段最多处理多少个 token（批处理上限）
     max_num_seqs: int = 512  # 最多同时运行的请求（序列）数量
-    max_model_len: int = 4096  # 模型支持的最大上下文长度（token 数）
-    gpu_memory_utilization: float = 0.9  # 允许使用的显存比例（0.9 表示最多用 90% 显存）
+    max_model_context_len: int = 4096  # 模型支持的最大上下文长度（token 数）
+    gpu_memory_utilization_limit: float = 0.9  # 允许使用的显存比例（0.9 表示最多用 90% 显存）
     tensor_parallel_size: int = 1  # 张量并行的卡数（1 表示单卡，不拆分）
     enforce_eager: bool = False  # 是否强制 eager 模式（False 时会用 CUDA graph 加速）
     hf_config: AutoConfig | None = None  # 模型的原始配置对象，稍后在 __post_init__ 里自动填充
-    eos: int = -1  # 结束符（end of sequence）的 token id，稍后由分词器填充
+    end_of_sign: int = -1  # 结束符（end of sequence）的 token id，稍后由分词器填充
     kvcache_block_size: int = 256  # KV cache 每个“块”能容纳的 token 数
     num_kvcache_blocks: int = -1  # KV cache 的总块数，稍后根据显存大小动态计算
 
@@ -23,4 +23,4 @@ class Config:
         assert self.kvcache_block_size % 256 == 0  # 块大小必须是 256 的整数倍（硬件/算法约束）
         assert 1 <= self.tensor_parallel_size <= 8  # 张量并行卡数限制在 1~8 之间
         self.hf_config = AutoConfig.from_pretrained(self.model)  # 读取模型的原始配置
-        self.max_model_len = min(self.max_model_len, self.hf_config.max_position_embeddings)  # 实际最大长度不能超过模型训练时的位置上限
+        self.max_model_context_len = min(self.max_model_context_len, self.hf_config.max_position_embeddings)  # 实际最大长度不能超过模型训练时的位置上限

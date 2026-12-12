@@ -11,7 +11,7 @@ class Scheduler:
     def __init__(self, config: Config):
         self.max_num_seqs = config.max_num_seqs  # 每批最多处理多少个序列
         self.max_num_batched_tokens = config.max_num_batched_tokens  # 每批最多处理多少 token
-        self.eos = config.eos  # 结束符 token id
+        self.eos = config.end_of_sign  # 结束符 token id
         self.block_size = config.kvcache_block_size  # KV cache 块大小
         self.block_manager = BlockManager(config.num_kvcache_blocks, config.kvcache_block_size)  # 创建块管理器
         self.waiting: deque[Sequence] = deque()  # 等待队列（还没开始或被打断的序列）
