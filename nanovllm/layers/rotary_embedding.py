@@ -2,6 +2,7 @@
 from functools import lru_cache  # 缓存函数结果，避免重复创建相同参数的模块
 import torch  # PyTorch
 from torch import nn  # 神经网络基类
+from nanovllm.utils.device import maybe_compile  # 按设备决定是否启用 torch.compile
 
 
 def apply_rotary_emb(
@@ -35,7 +36,7 @@ class RotaryEmbedding(nn.Module):
         cache = torch.cat((cos, sin), dim=-1).unsqueeze_(1)  # 把 cos、sin 拼一起并加一维，做成缓存
         self.register_buffer("cos_sin_cache", cache, persistent=False)  # 注册为 buffer（不随权重保存）
 
-    @torch.compile  # 编译加速
+    @maybe_compile  # 编译加速（仅 CUDA 生效）
     def forward(
         self,
         positions: torch.Tensor,  # 每个 token 的位置

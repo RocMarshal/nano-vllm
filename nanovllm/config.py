@@ -2,6 +2,7 @@
 import os  # 用于检查模型路径是否存在
 from dataclasses import dataclass  # 用数据类来简洁地定义带默认值的配置项
 from transformers import AutoConfig  # 从模型目录自动读取模型原始配置（如层数、头数、隐藏维度等）
+from nanovllm.utils.device import is_mps  # 判断当前是否运行在 Apple MPS 后端
 
 
 @dataclass(slots=True)  # @dataclass 自动生成 __init__ 等方法；slots=True 节省内存
@@ -17,10 +18,15 @@ class Config:
     end_of_sign: int = -1  # 结束符（end of sequence）的 token id，稍后由分词器填充
     kvcache_block_size: int = 256  # KV cache 每个“块”能容纳的 token 数
     num_kvcache_blocks: int = -1  # KV cache 的总块数，稍后根据显存大小动态计算
+    enable_prefix_caching: bool = True  # 是否开启基于哈希的前缀缓存（跨请求复用相同前缀的 KV 块）
 
     def __post_init__(self):  # 数据类创建完成后自动调用，用来做校验和补充字段
         assert os.path.isdir(self.model)  # 检查模型目录确实存在
         assert self.kvcache_block_size % 256 == 0  # 块大小必须是 256 的整数倍（硬件/算法约束）
+        if is_mps():  # MPS 后端没有 NCCL / CUDA graph / Triton，需要做统一收口
+            self.tensor_parallel_size = 1  # 强制单卡（MPS 上不能做多卡张量并行）
+            self.enforce_eager = True  # 强制 eager 模式（MPS 不支持 CUDA graph 捕获）
+            self.enable_prefix_caching = False  # 关闭前缀缓存（MPS 上按正确性优先，简化 KV 复用链路）
         assert 1 <= self.tensor_parallel_size <= 8  # 张量并行卡数限制在 1~8 之间
         self.hf_config = AutoConfig.from_pretrained(self.model)  # 读取模型的原始配置
         self.max_model_context_len = min(self.max_model_context_len, self.hf_config.max_position_embeddings)  # 实际最大长度不能超过模型训练时的位置上限

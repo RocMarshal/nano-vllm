@@ -1,6 +1,7 @@
 """layernorm.py：定义 RMSNorm 归一化层（一种轻量的层归一化，广泛用于现代大模型）。"""
 import torch  # PyTorch
 from torch import nn  # 神经网络基类
+from nanovllm.utils.device import maybe_compile  # 按设备决定是否启用 torch.compile
 
 
 class RMSNorm(nn.Module):
@@ -14,7 +15,7 @@ class RMSNorm(nn.Module):
         self.eps = eps  # 保存小常数
         self.weight = nn.Parameter(torch.ones(hidden_size))  # 可学习的缩放参数，初始全为 1
 
-    @torch.compile  # 编译加速
+    @maybe_compile  # 编译加速（仅 CUDA 生效）
     def rms_forward(
         self,
         x: torch.Tensor,  # 输入张量
@@ -26,7 +27,7 @@ class RMSNorm(nn.Module):
         x = x.to(orig_dtype).mul_(self.weight)  # 转回原类型，并乘上可学习缩放参数
         return x
 
-    @torch.compile  # 编译加速
+    @maybe_compile  # 编译加速（仅 CUDA 生效）
     def add_rms_forward(
         self,
         x: torch.Tensor,  # 输入张量

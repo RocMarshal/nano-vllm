@@ -28,8 +28,9 @@ class Block:
 class BlockManager:
     """负责块的分配、回收、以及基于哈希的前缀缓存查找。"""
 
-    def __init__(self, num_blocks: int, block_size: int):
+    def __init__(self, num_blocks: int, block_size: int, enable_prefix_caching: bool = True):
         self.block_size = block_size  # 每块能装的 token 数
+        self.enable_prefix_caching = enable_prefix_caching  # 是否开启前缀缓存（MPS 下关闭）
         self.blocks: list[Block] = [Block(i) for i in range(num_blocks)]  # 预创建所有块对象
         self.hash_to_block_id: dict[int, int] = dict()  # 哈希 -> 块编号 的映射，用于查找已缓存的前缀
         self.free_block_ids: deque[int] = deque(range(num_blocks))  # 空闲块编号队列（初始全部空闲）
@@ -59,6 +60,8 @@ class BlockManager:
         self.free_block_ids.append(block_id)  # 加回空闲队列
 
     def can_allocate(self, seq: Sequence) -> int:  # 判断能否分配，并返回“可复用的缓存块数”
+        if not self.enable_prefix_caching:  # 关闭前缀缓存时不做哈希查找，只检查空闲块够不够
+            return 0 if len(self.free_block_ids) >= seq.num_blocks else -1  # 够就返回 0 个可复用块，不够返回 -1
         h = -1  # 滚动哈希初始为 -1
         num_cached_blocks = 0  # 可复用的（已有相同前缀的）块数
         num_new_blocks = seq.num_blocks  # 需要的总块数（后面会减去可复用的）
@@ -111,6 +114,8 @@ class BlockManager:
             seq.block_table.append(self._allocate_block())  # 分配并追加新块
 
     def hash_blocks(self, seq: Sequence):  # 给序列新写入的块计算并登记哈希
+        if not self.enable_prefix_caching:  # 关闭前缀缓存时不登记哈希，避免哈希表无限增长
+            return
         start = seq.num_cached_tokens // self.block_size  # 从哪个块开始需要更新哈希
         end = (seq.num_cached_tokens + seq.num_scheduled_tokens) // self.block_size  # 到哪个块为止（不含）
         if start == end: return  # 没有新块需要哈希，直接返回

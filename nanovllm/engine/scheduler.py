@@ -13,7 +13,7 @@ class Scheduler:
         self.max_num_batched_tokens = config.max_num_batched_tokens  # 每批最多处理多少 token
         self.eos = config.end_of_sign  # 结束符 token id
         self.block_size = config.kvcache_block_size  # KV cache 块大小
-        self.block_manager = BlockManager(config.num_kvcache_blocks, config.kvcache_block_size)  # 创建块管理器
+        self.block_manager = BlockManager(config.num_kvcache_blocks, config.kvcache_block_size, config.enable_prefix_caching)  # 创建块管理器（带前缀缓存开关）
         self.waiting: deque[Sequence] = deque()  # 等待队列（还没开始或被打断的序列）
         self.running: deque[Sequence] = deque()  # 运行队列（正在生成中的序列）
 

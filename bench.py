@@ -13,7 +13,7 @@ def main():
     max_ouput_len = 1024  # 每条请求输出 token 的最大长度（注意变量名拼写为 ouput）
 
     path = os.path.expanduser("~/huggingface/Qwen3-0.6B/")  # 把 ~ 展开成用户主目录，得到模型权重存放路径
-    llm = LLM(path, enforce_eager=False, max_model_len=4096)  # 加载模型：关闭强制 eager 模式（启用 CUDA graph 加速），上下文最大长度 4096
+    llm = LLM(path, enforce_eager=False, max_model_context_len=4096)  # 加载模型：关闭强制 eager 模式（启用 CUDA graph 加速），上下文最大长度 4096
 
     # 生成 256 条“假输入”：每条由 100~1024 个随机 token 组成（token 是 0~10000 的随机整数）
     prompt_token_ids = [[randint(0, 10000) for _ in range(randint(100, max_input_len))] for _ in range(num_seqs)]
